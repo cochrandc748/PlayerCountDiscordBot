@@ -1,0 +1,36 @@
+{
+  "UpdateTime": 60,
+  "ServerInformation": [
+    {
+      "Name": "Example DayZ Server",
+      "Address": "127.0.0.1:27016",
+      "Token": "YOUR_DISCORD_BOT_TOKEN",
+      "Status": 0,
+      "UseNameAsLabel": false,
+      "ProviderType": "A2S",
+      "ChannelID": null,
+      "StatusFormat": null,
+      "SunriseHour": null,
+      "SunsetHour": null,
+      "RconServiceName": null,
+      "MaxPlayers": null
+    },
+    {
+      "Name": "Example ASA Server",
+      "Address": "127.0.0.1:27050",
+      "Token": "YOUR_DISCORD_BOT_TOKEN",
+      "Status": 0,
+      "UseNameAsLabel": false,
+      "ProviderType": "RCON",
+      "ChannelID": null,
+      "StatusFormat": null,
+      "SunriseHour": null,
+      "SunsetHour": null,
+      "RconServiceName": "Ark",
+      "MaxPlayers": 20
+    }
+  ],
+  "ApplicationTokens": {
+    "RconPassword": "YOUR_RCON_PASSWORD_Only Use This for Ark"
+  }
+}

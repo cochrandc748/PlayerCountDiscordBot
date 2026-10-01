@@ -1,0 +1,9 @@
+Config.json
+bin/
+obj/
+.vs/
+*.user
+*.suo
+Logs/
+*.log
+logs.txt
