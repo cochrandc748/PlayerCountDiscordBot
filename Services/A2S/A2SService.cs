@@ -38,7 +38,7 @@ public class A2SService : IA2SService
         var completed = await Task.WhenAny(receiveTask, timeoutTask);
 
         if (completed == timeoutTask)
-            throw new Exception("Steam Query timed out.");
+            throw new TimeoutException("Steam Query timed out.");
 
         var result = await receiveTask;
         byte[] data = result.Buffer;
@@ -65,7 +65,7 @@ public class A2SService : IA2SService
             completed = await Task.WhenAny(receiveTask, timeoutTask);
 
             if (completed == timeoutTask)
-                throw new Exception("Steam Query timed out after challenge.");
+                throw new TimeoutException("Steam Query timed out after challenge.");
 
             result = await receiveTask;
             data = result.Buffer;

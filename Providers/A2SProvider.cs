@@ -33,7 +33,7 @@ public class A2SProvider(A2SService service) : ServerInformationProvider
         }
         catch (Exception e)
         {
-            HandleException(e);
+            HandleException(information, e);
             return null;
         }
     }

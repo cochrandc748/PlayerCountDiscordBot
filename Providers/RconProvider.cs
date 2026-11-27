@@ -47,7 +47,7 @@ public class RconProvider(RconService service) : ServerInformationProvider
         }
         catch (Exception e)
         {
-            HandleException(e);
+            HandleException(information, e);
             return null;
         }
     }

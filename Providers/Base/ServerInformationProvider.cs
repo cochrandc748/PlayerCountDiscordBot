@@ -2,81 +2,76 @@
 using DiscordPlayerCountBot.Bot;
 using DiscordPlayerCountBot.Enums;
 using DiscordPlayerCountBot.ViewModels;
+using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
 
 namespace DiscordPlayerCountBot.Providers.Base;
 
 public abstract class ServerInformationProvider : LoggableClass, IServerInformationProvider
 {
-    public bool WasLastExecutionAFailure { get; set; } = false;
-    public Exception? LastException { get; set; }
+    // One provider instance is shared by every bot, so failure state is kept per bot.
+    // Key: bot Id. Value: message of the last error logged for that bot.
+    private readonly ConcurrentDictionary<Guid, string> LastErrors = new();
 
     public abstract Task<BaseViewModel?> GetServerInformation(BotInformation information, Dictionary<string, string> applicationVariables);
 
     protected void HandleLastException(BotInformation information)
     {
-        if (WasLastExecutionAFailure)
+        if (LastErrors.TryRemove(information.Id, out _))
         {
-            Info($"Bot named: {information.Name} at address: {information.Address} successfully fetched data after failure.");
-            LastException = null;
-            WasLastExecutionAFailure = false;
+            Info($"{information.Name} ({information.Address}) recovered.");
         }
     }
 
-    protected void HandleException(Exception e, string? id = null)
+    protected void HandleException(BotInformation information, Exception e)
     {
-        if (e.Message == LastException?.Message)
-            return;
+        var server = $"{information.Name} ({information.Address})";
+        var label = AttributeHelper.GetNameFromAttribute(this);
 
-        WasLastExecutionAFailure = true;
-        LastException = e;
-        var Label = AttributeHelper.GetNameFromAttribute(this);
+        string message;
+        Exception? detail = null;
 
-        if (e is TaskCanceledException canceledException)
+        switch (e)
         {
-            Error($"Update task was canceled likely because of system timeout.", id);
-            return;
+            case TimeoutException:
+            case TaskCanceledException:
+                message = $"{server} timed out.";
+                break;
+            case SocketException socketException:
+                message = $"{server} is not responding ({socketException.SocketErrorCode}).";
+                break;
+            case KeyNotFoundException:
+                message = $"{server}: an application variable is missing from configuration.";
+                break;
+            case HttpRequestException requestException:
+                message = $"{server}: {label} has failed to respond. {requestException.Message}";
+                break;
+            case WebException { Status: WebExceptionStatus.Timeout }:
+                message = $"{server} timed out.";
+                break;
+            case WebException { Status: WebExceptionStatus.ConnectFailure }:
+                message = $"{server}: could not connect to {label}.";
+                break;
+            case ApplicationException applicationException:
+                message = $"{server}: {applicationException.Message.Trim()}";
+                break;
+            default:
+                message = $"{server}: error speaking with {label}. {e.Message}";
+                detail = e;
+                break;
         }
 
-        if (e is KeyNotFoundException keyNotFoundException)
-        {
-            Error($"An application variable is missing from configuration.", id);
+        // Log each distinct problem once per server until it recovers.
+        if (LastErrors.TryGetValue(information.Id, out var last) && last == message)
             return;
-        }
 
-        if (e is HttpRequestException requestException)
-        {
-            Error($"{Label} has failed to respond. {requestException.Message}", id);
-            return;
-        }
+        LastErrors[information.Id] = message;
 
-        if (e is WebException webException)
-        {
-            if (webException.Status == WebExceptionStatus.Timeout)
-            {
-                Error($"Speaking with {Label} has timed out.", id);
-                return;
-            }
-            else if (webException.Status == WebExceptionStatus.ConnectFailure)
-            {
-                Error($"Could not connect to {Label}.", id);
-                return;
-            }
-            else
-            {
-                Error($"There was an error speaking with your {Label} server.", id, e);
-                return;
-            }
-        }
-
-        if (e is ApplicationException applicationException)
-        {
-            Error($"{applicationException.Message}", id);
-            return;
-        }
-
-        Error($"There was an error speaking with {Label}. {e.Message}\n{e.StackTrace}", id, e);
-        throw e;
+        if (detail == null && message.EndsWith("timed out."))
+            Warn(message);
+        else
+            Error(message, null, detail);
     }
 
     public abstract DataProvider GetRequiredProviderType();
